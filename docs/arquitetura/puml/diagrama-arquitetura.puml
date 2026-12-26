@@ -1,0 +1,230 @@
+@startuml Emit - Arquitetura de Camadas (Clean Architecture)
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #CBD5E1
+skinparam classHeaderBackgroundColor #1D9E75
+skinparam classHeaderFontColor #FFFFFF
+skinparam classHeaderFontSize 11
+skinparam classFontSize 10
+skinparam classFontColor #1E293B
+skinparam arrowColor #64748B
+skinparam arrowFontSize 9
+skinparam roundcorner 8
+skinparam nodesep 30
+skinparam ranksep 45
+hide empty members
+
+title Emit — Clean Architecture (Interfaces → Application & Ports ← Infrastructure)
+
+' ─────────────────────────────────────────
+' INTERFACES (INBOUND ADAPTERS)
+' ─────────────────────────────────────────
+package "interfaces (REST / WebSocket)" #FDF4FF {
+  class AuthController {
+    + registrar()
+    + confirmarEmail()
+    + reenviarConfirmacao()
+    + login()
+    + refresh()
+    + logout()
+    + esqueciSenha()
+    + redefinirSenha()
+  }
+  class MeiController {
+    + cadastrar()
+    + buscar()
+    + atualizar()
+  }
+  class ClienteController {
+    + cadastrar()
+    + listar()
+    + atualizar()
+    + inativar()
+    + reativar()
+  }
+  class CertificadoController {
+    + upload()
+    + consultar()
+  }
+  class NotaFiscalController {
+    + emitir(Idempotency-Key)
+    + listar()
+    + buscar()
+    + baixarPdf()
+    + baixarXml()
+    + cancelar()
+    + reenviar()
+  }
+  class DasController {
+    + listar()
+    + marcarPago()
+  }
+  class FaturamentoController {
+    + consultar()
+  }
+}
+
+' ─────────────────────────────────────────
+' APPLICATION (USE CASES + PORTS)
+' ─────────────────────────────────────────
+package "application (Use Cases & Ports)" #F0F9FF {
+
+  package "usecase" {
+    class RegistrarUsuarioUseCase
+    class ConfirmarEmailUseCase
+    class ReenviarConfirmacaoEmailUseCase
+    class AutenticarUsuarioUseCase
+    class RefreshTokenUseCase
+    class LogoutUseCase
+    class SolicitarRecuperacaoSenhaUseCase
+    class RedefinirSenhaUseCase
+    class CadastrarMeiUseCase
+    class AtualizarMeiUseCase
+    class GerenciarClienteUseCase
+    class CadastrarCertificadoUseCase
+    class EmitirNotaFiscalUseCase
+    class ProcessarEmissaoNfseUseCase
+    class CancelarNotaFiscalUseCase
+    class GerarDasUseCase
+    class MarcarDasPagoUseCase
+    class ConsultarFaturamentoUseCase
+    class EnviarNotificacaoUseCase
+  }
+
+  package "port.out" #E0F2FE {
+    interface PasswordEncoderPort <<Port>>
+    interface TokenJwtPort <<Port>>
+    interface CepConsultaPort <<Port>>
+    interface CertificadoCryptoPort <<Port>>
+    interface AssinadorXmlPort <<Port>>
+    interface NfseNacionalPort <<Port>>
+    interface ObjectStoragePort <<Port>>
+    interface PdfDanfsePort <<Port>>
+    interface OutboxEventPort <<Port>>
+    interface EmailSenderPort <<Port>>
+    interface WhatsAppSenderPort <<Port>>
+    interface RealtimeStatusPort <<Port>>
+  }
+
+}
+
+' ─────────────────────────────────────────
+' DOMAIN (NÚCLEO PURO)
+' ─────────────────────────────────────────
+package "domain" #F0FDF4 {
+  interface "Repositories\n(Usuario, RefreshToken, Mei,\nCliente, Certificado,\nNotaFiscal, Das, Notificacao)" as DomainRepos <<Port>>
+  class "Entities & Value Objects <<record>>\n(Sem dependência de Spring/JPA)" as DomainCore
+}
+
+' ─────────────────────────────────────────
+' INFRASTRUCTURE (OUTBOUND ADAPTERS & JOBS)
+' ─────────────────────────────────────────
+package "infrastructure (Adapters, Messaging & Jobs)" #FEFCE8 {
+  class JpaRepositoriesAdapter
+  class BcryptPasswordAdapter
+  class JwtRs256Adapter
+  class ViaCepClientAdapter
+  class AesGcmCryptoAdapter
+  class BouncyCastleSignerAdapter
+  class AdnNfseNacionalClient
+  class S3ObjectStorageAdapter
+  class ITextDanfseAdapter
+  class OutboxRelayWorker
+  class NfseRabbitConsumer
+  class SmtpEmailAdapter
+  class WhatsAppCloudAdapter
+  class RedisWebSocketPublisher
+  class RedisRateLimitFilter
+  class ScheduledJobs {
+    + DasMensalJob
+    + DasAlertJob
+    + LimiteFaturamentoJob
+    + CertificadoExpiracaoJob
+  }
+}
+
+' ─── REGRA DE DEPENDÊNCIA: INTERFACES -> APPLICATION ───
+AuthController --> RegistrarUsuarioUseCase
+AuthController --> ConfirmarEmailUseCase
+AuthController --> ReenviarConfirmacaoEmailUseCase
+AuthController --> AutenticarUsuarioUseCase
+AuthController --> RefreshTokenUseCase
+AuthController --> LogoutUseCase
+AuthController --> SolicitarRecuperacaoSenhaUseCase
+AuthController --> RedefinirSenhaUseCase
+MeiController --> CadastrarMeiUseCase
+MeiController --> AtualizarMeiUseCase
+ClienteController --> GerenciarClienteUseCase
+CertificadoController --> CadastrarCertificadoUseCase
+NotaFiscalController --> EmitirNotaFiscalUseCase
+NotaFiscalController --> CancelarNotaFiscalUseCase
+DasController --> GerarDasUseCase
+DasController --> MarcarDasPagoUseCase
+FaturamentoController --> ConsultarFaturamentoUseCase
+
+' ─── APPLICATION -> DOMAIN & PORTS (OUT) ───
+RegistrarUsuarioUseCase --> DomainRepos
+RegistrarUsuarioUseCase --> PasswordEncoderPort
+RegistrarUsuarioUseCase --> EmailSenderPort
+
+AutenticarUsuarioUseCase --> DomainRepos
+AutenticarUsuarioUseCase --> PasswordEncoderPort
+AutenticarUsuarioUseCase --> TokenJwtPort
+
+CadastrarMeiUseCase --> DomainRepos
+CadastrarMeiUseCase --> CepConsultaPort
+AtualizarMeiUseCase --> DomainRepos
+AtualizarMeiUseCase --> CepConsultaPort
+
+CadastrarCertificadoUseCase --> DomainRepos
+CadastrarCertificadoUseCase --> CertificadoCryptoPort
+
+EmitirNotaFiscalUseCase --> DomainRepos
+EmitirNotaFiscalUseCase --> AssinadorXmlPort
+EmitirNotaFiscalUseCase --> CertificadoCryptoPort
+EmitirNotaFiscalUseCase --> ObjectStoragePort
+EmitirNotaFiscalUseCase --> OutboxEventPort
+
+ProcessarEmissaoNfseUseCase --> DomainRepos
+ProcessarEmissaoNfseUseCase --> NfseNacionalPort
+ProcessarEmissaoNfseUseCase --> ObjectStoragePort
+ProcessarEmissaoNfseUseCase --> PdfDanfsePort
+ProcessarEmissaoNfseUseCase --> RealtimeStatusPort
+ProcessarEmissaoNfseUseCase --> EnviarNotificacaoUseCase
+
+EnviarNotificacaoUseCase --> DomainRepos
+EnviarNotificacaoUseCase --> EmailSenderPort
+EnviarNotificacaoUseCase --> WhatsAppSenderPort
+
+DomainRepos ..> DomainCore
+
+' ─── INFRASTRUCTURE IMPLEMENTA PORTS (DIP) ───
+JpaRepositoriesAdapter ..|> DomainRepos
+BcryptPasswordAdapter ..|> PasswordEncoderPort
+JwtRs256Adapter ..|> TokenJwtPort
+ViaCepClientAdapter ..|> CepConsultaPort
+AesGcmCryptoAdapter ..|> CertificadoCryptoPort
+BouncyCastleSignerAdapter ..|> AssinadorXmlPort
+AdnNfseNacionalClient ..|> NfseNacionalPort
+S3ObjectStorageAdapter ..|> ObjectStoragePort
+ITextDanfseAdapter ..|> PdfDanfsePort
+SmtpEmailAdapter ..|> EmailSenderPort
+WhatsAppCloudAdapter ..|> WhatsAppSenderPort
+RedisWebSocketPublisher ..|> RealtimeStatusPort
+
+' ─── INFRASTRUCTURE -> APPLICATION (WORKERS/JOBS) ───
+NfseRabbitConsumer --> ProcessarEmissaoNfseUseCase : consome fila
+OutboxRelayWorker ..> OutboxEventPort : lê outbox → RabbitMQ
+ScheduledJobs --> GerarDasUseCase
+ScheduledJobs --> EnviarNotificacaoUseCase
+
+note bottom of DomainCore
+  Regra de Dependência rigorosa:
+  • interfaces → application → domain
+  • infrastructure implementa ports de application e domain
+  • application nunca importa DTOs de interfaces nem adapters de infrastructure
+end note
+
+@enduml

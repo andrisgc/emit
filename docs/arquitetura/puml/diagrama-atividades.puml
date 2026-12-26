@@ -4,7 +4,7 @@
 skinparam backgroundColor #FFFFFF
 skinparam activityBackgroundColor #F8FAFC
 skinparam activityBorderColor #CBD5E1
-skinparam activityFontSize 11
+skinparam activityFontSize 10
 skinparam activityDiamondBackgroundColor #FFFBEB
 skinparam activityDiamondBorderColor #F59E0B
 skinparam activityDiamondFontColor #92400E
@@ -17,119 +17,110 @@ skinparam swimlaneBorderColor #CBD5E1
 skinparam swimlaneHeaderBackgroundColor #F0FDF4
 skinparam roundcorner 8
 
-title Emissão de NFS-e — Diagrama de Atividades
+title Emissão de NFS-e (Padrão Nacional — ADN) — Diagrama de Atividades
 
-|MEI|
+|MEI / Frontend|
 start
-:Acessa tela de emissão de nota;
-:Seleciona cliente;
-:Informa descrição do serviço,\nvalor e alíquota de ISS;
-:Confirma emissão;
+:Acessa tela de emissão de NFS-e;
+:Seleciona cliente (tomador);
+:Informa serviço (código LC 116),\ndescrição, valor e competência;
+:Gera Idempotency-Key (UUID)\ne envia POST /api/v1/notas;
 
 |Sistema — Backend|
-:Recebe requisição POST /api/v1/notas;
-:Valida token JWT e permissões;
+:Valida JWT RS256 e tenant (mei_id);
 
-if (Token válido?) then (não)
-  :Retorna 401 Unauthorized;
+if (Token válido e MEI ativo?) then (não)
+  :Retorna 401/403;
   stop
 endif
 
-:Busca certificado digital ativo do MEI;
+:Verifica (mei_id, Idempotency-Key)\nno PostgreSQL;
 
-if (Certificado existe e está válido?) then (não)
-  :Retorna erro:\n"Certificado inválido ou vencido";
-  |MEI|
-  :Exibe mensagem de erro;
-  :Acessa tela de certificado\npara renovar;
+if (Chave já existe?) then (sim)
+  :Retorna 200 OK com nota existente\n(evita duplicidade);
   stop
 endif
 
-:Calcula faturamento acumulado no ano;
+:Busca certificado digital A1 ativo;
 
-if (Faturamento < R$ 81.000,00?) then (não)
-  :Retorna erro:\n"Limite anual atingido";
-  |MEI|
-  :Exibe aviso de limite MEI;
+if (Certificado existe e não venceu?) then (não)
+  :Retorna 422:\n"Certificado inválido ou vencido";
+  |MEI / Frontend|
+  :Exibe erro e direciona para\ntela de Certificado Digital;
   stop
 endif
 
-:Calcula valor do ISS\n(valor × alíquota);
-:Gera chave de idempotência única;
-:Cria NotaFiscal com status RASCUNHO;
-:Salva no banco de dados;
+:Adquire lock do MEI e soma\nfaturamento autorizado no ano;
 
-|Sistema — Assinador|
-:Descriptografa certificado A1;
-:Monta XML da NFS-e;
-:Assina XML com certificado A1;
+if (acumulado + valorNota > limite\ne bloqueio ativo?) then (sim)
+  :Retorna 422:\n"Limite anual MEI atingido";
+  |MEI / Frontend|
+  :Exibe alerta de desenquadramento;
+  stop
+endif
+
+:Calcula ISS (0,00 padrão MEI;\nou valor × alíquota se issRetido);
+
+|Sistema — Crypto & Assinador|
+:Descriptografa arquivo A1 e senha\ncom AES-256-GCM (IVs individuais);
+:Monta XML da DPS (Padrão Nacional)\ne assina com certificado A1;
 
 if (Assinatura bem-sucedida?) then (não)
-  :Registra falha;
-  :Notifica MEI sobre erro técnico;
+  :Registra erro técnico e retorna 500;
   stop
 endif
 
+:Salva XML assinado no\nObject Storage (S3/R2/MinIO);
+
 |Sistema — Backend|
-:Atualiza nota para AGUARDANDO_ENVIO;
-:Publica evento na fila RabbitMQ;
+:Transação única no Postgres:\n1) Salva NotaFiscal (AGUARDANDO_ENVIO)\n2) Insere outbox_event (PENDENTE);
 :Retorna 202 Accepted ao frontend;
 
-|MEI|
-:Visualiza status "Aguardando envio";
+|MEI / Frontend|
+:Exibe status "Aguardando envio"\n(polling no MVP / WebSocket v1.1);
 
-|Sistema — Fila (Async)|
-:Consome evento da fila;
-:Envia XML assinado à prefeitura;
+|Sistema — Outbox & Fila (Async)|
+:Outbox Relay publica evento no\nRabbitMQ e marca PUBLICADO;
+:Consumer lê evento, marca ENVIADA\ne baixa XML do Object Storage;
+:Envia DPS ao ADN\n(Homologação ou Produção);
 
-if (Prefeitura respondeu?) then (timeout/erro)
-  :Incrementa contador de tentativas;
-  if (Tentativas < 3?) then (sim)
+if (ADN respondeu?) then (timeout/erro 5xx)
+  :Incrementa tentativas_envio;
+  if (tentativas_envio < 3?) then (sim)
     :Reagenda com backoff exponencial;
     note right: 1ª retry: 30s\n2ª retry: 5min\n3ª retry: 30min
-    :Envia novamente à prefeitura;
+    :Reenvia DPS ao ADN;
   else (não)
-    :Move para Dead Letter Queue;
+    :Move para Dead Letter Queue (DLQ);
     :Atualiza nota para FALHA_ENVIO;
     :Notifica MEI sobre falha;
     stop
   endif
 endif
 
-if (Prefeitura autorizou?) then (rejeitada)
-  :Atualiza nota para REJEITADA;
-  :Salva motivo da rejeição;
-  |MEI|
-  :Visualiza motivo da rejeição;
-  :Corrige dados e reenvia;
-  note right: Volta ao início\ndo fluxo de emissão
+if (ADN autorizou?) then (rejeitada)
+  :Atualiza nota para REJEITADA\ne salva motivo_rejeicao;
+  :Publica evento no Redis Pub/Sub\n→ WebSocket (v1.1);
+  |MEI / Frontend|
+  :Exibe motivo da rejeição e\nopção "Corrigir e reenviar";
   stop
 endif
 
-|Sistema — Fila (Async)|
-:Atualiza nota para AUTORIZADA;
-:Salva número, chave e código\nde verificação da prefeitura;
-
-:Gera PDF da nota (DANFSE);
-:Salva PDF no banco;
+|Sistema — Outbox & Fila (Async)|
+:Gera/obtém PDF DANFSE e salva\nno Object Storage (pdf_storage_key);
+:Atualiza nota para AUTORIZADA\n(número, chave, código verificação);
 
 fork
-  :Envia PDF por e-mail ao cliente;
-  if (E-mail enviado?) then (falhou)
-    :Tenta novamente (até 3x);
-  endif
+  :Envia PDF por E-mail ao cliente\n(registra em notificacao; até 3 retries);
 fork again
-  :Envia PDF por WhatsApp ao cliente;
-  if (WhatsApp enviado?) then (falhou)
-    :Tenta novamente (até 3x);
-  endif
+  :Envia PDF por WhatsApp ao cliente [v1.1]\n(registra em notificacao; até 3 retries);
 end fork
 
-:Envia push via WebSocket ao frontend;
+:Publica evento no Redis Pub/Sub\n→ WebSocket push (v1.1);
 
-|MEI|
+|MEI / Frontend|
 :Visualiza status "Nota autorizada ✓";
-:Baixa PDF da nota se necessário;
+:Baixa PDF (DANFSE) ou XML\nquando desejar;
 
 stop
 

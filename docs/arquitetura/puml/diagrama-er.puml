@@ -10,14 +10,15 @@ skinparam classHeaderFontSize 12
 skinparam classFontSize 10
 skinparam classFontColor #1E293B
 skinparam arrowColor #64748B
-skinparam packageBackgroundColor #F0FDF4
-skinparam packageBorderColor #1D9E75
 skinparam roundcorner 8
-skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 50
+hide circle
+hide methods
 
-title Emit — Diagrama Entidade-Relacionamento
+title Emit — Diagrama Entidade-Relacionamento (v1.x — NFS-e Padrão Nacional)
 
-' ─── USUÁRIO ───
+' ─── USUÁRIO & SESSÃO ───
 entity "usuario" as USUARIO {
   * id : UUID <<PK>>
   --
@@ -25,67 +26,64 @@ entity "usuario" as USUARIO {
   * email : VARCHAR(150) <<UNIQUE>>
   * senha_hash : VARCHAR(255)
   * email_confirmado : BOOLEAN
-  * token_confirmacao : VARCHAR(255)
-  * token_recuperacao : VARCHAR(255)
-  * token_recuperacao_expira : TIMESTAMP
+  token_confirmacao : VARCHAR(255)
+  token_confirmacao_expira : TIMESTAMP
+  token_recuperacao : VARCHAR(255)
+  token_recuperacao_expira : TIMESTAMP
   * tentativas_login : INTEGER
-  * bloqueado_ate : TIMESTAMP
+  bloqueado_ate : TIMESTAMP
   * ativo : BOOLEAN
   * criado_em : TIMESTAMP
   * atualizado_em : TIMESTAMP
 }
 
-' ─── MEI ───
-entity "mei" as MEI {
+entity "refresh_token" as TOKEN {
   * id : UUID <<PK>>
   --
   * usuario_id : UUID <<FK>>
+  * token_hash : VARCHAR(255) <<UNIQUE>>
+  * expira_em : TIMESTAMP
+  * revogado : BOOLEAN
+  * criado_em : TIMESTAMP
+}
+
+' ─── MEI & CERTIFICADO A1 ───
+entity "mei" as MEI {
+  * id : UUID <<PK>>
+  --
+  * usuario_id : UUID <<FK, UNIQUE>>
   * cnpj : VARCHAR(14) <<UNIQUE>>
   * razao_social : VARCHAR(150)
-  * nome_fantasia : VARCHAR(150)
+  nome_fantasia : VARCHAR(150)
+  * inscricao_municipal : VARCHAR(30)
   * email : VARCHAR(150)
   * telefone : VARCHAR(15)
   * cnae_codigo : VARCHAR(7)
   * cnae_descricao : VARCHAR(200)
+  * data_abertura : DATE
+  * ambiente_fiscal : ENUM('HOMOLOGACAO','PRODUCAO')
+  * bloquear_ao_atingir_limite : BOOLEAN
   * logradouro : VARCHAR(150)
   * numero : VARCHAR(10)
-  * complemento : VARCHAR(50)
+  complemento : VARCHAR(50)
   * bairro : VARCHAR(80)
   * cidade : VARCHAR(80)
+  * codigo_ibge_municipio : CHAR(7)
   * uf : CHAR(2)
   * cep : VARCHAR(8)
   * criado_em : TIMESTAMP
   * atualizado_em : TIMESTAMP
 }
 
-' ─── CLIENTE ───
-entity "cliente" as CLIENTE {
-  * id : UUID <<PK>>
-  --
-  * mei_id : UUID <<FK>>
-  * nome : VARCHAR(150)
-  * cpf_cnpj : VARCHAR(14)
-  * tipo : ENUM('PF','PJ')
-  * email : VARCHAR(150)
-  * telefone : VARCHAR(15)
-  * logradouro : VARCHAR(150)
-  * numero : VARCHAR(10)
-  * complemento : VARCHAR(50)
-  * bairro : VARCHAR(80)
-  * cidade : VARCHAR(80)
-  * uf : CHAR(2)
-  * cep : VARCHAR(8)
-  * ativo : BOOLEAN
-  * criado_em : TIMESTAMP
-  * atualizado_em : TIMESTAMP
-}
-
-' ─── CERTIFICADO DIGITAL ───
 entity "certificado_digital" as CERT {
   * id : UUID <<PK>>
   --
   * mei_id : UUID <<FK>>
   * conteudo_criptografado : BYTEA
+  * iv_conteudo : BYTEA
+  * senha_criptografada : BYTEA
+  * iv_senha : BYTEA
+  * key_version : VARCHAR(20)
   * data_emissao : DATE
   * data_expiracao : DATE
   * cnpj_titular : VARCHAR(14)
@@ -94,73 +92,106 @@ entity "certificado_digital" as CERT {
   * criado_em : TIMESTAMP
 }
 
-' ─── NOTA FISCAL ───
+' ─── CLIENTE (TOMADOR) ───
+entity "cliente" as CLIENTE {
+  * id : UUID <<PK>>
+  --
+  * mei_id : UUID <<FK, UQ1>>
+  * nome : VARCHAR(150)
+  * cpf_cnpj : VARCHAR(14) <<UQ1>>
+  * tipo : ENUM('FISICA','JURIDICA')
+  * email : VARCHAR(150)
+  telefone : VARCHAR(15)
+  logradouro : VARCHAR(150)
+  numero : VARCHAR(10)
+  complemento : VARCHAR(50)
+  bairro : VARCHAR(80)
+  cidade : VARCHAR(80)
+  codigo_ibge_municipio : CHAR(7)
+  uf : CHAR(2)
+  cep : VARCHAR(8)
+  * ativo : BOOLEAN
+  * criado_em : TIMESTAMP
+  * atualizado_em : TIMESTAMP
+}
+
+' ─── NOTA FISCAL (NFS-e PADRÃO NACIONAL) ───
 entity "nota_fiscal" as NOTA {
   * id : UUID <<PK>>
   --
-  * mei_id : UUID <<FK>>
+  * mei_id : UUID <<FK, UQ1>>
   * cliente_id : UUID <<FK>>
-  * numero : VARCHAR(20)
-  * serie : VARCHAR(5)
-  * chave_acesso : VARCHAR(44)
-  * chave_idempotencia : VARCHAR(64) <<UNIQUE>>
-  * data_emissao : TIMESTAMP
+  * chave_idempotencia : VARCHAR(64) <<UQ1>>
+  * ambiente_fiscal : ENUM('HOMOLOGACAO','PRODUCAO')
+  numero : VARCHAR(20)
+  serie : VARCHAR(5)
+  chave_acesso : VARCHAR(50)
+  codigo_verificacao : VARCHAR(50)
+  data_emissao : TIMESTAMP
   * data_competencia : DATE
-  * valor : NUMERIC(10,2)
+  * codigo_tributacao_nacional : VARCHAR(20)
   * descricao_servico : TEXT
-  * aliquota_iss : NUMERIC(5,2)
+  * valor : NUMERIC(10,2)
+  * iss_retido : BOOLEAN
+  aliquota_iss : NUMERIC(5,2)
   * valor_iss : NUMERIC(10,2)
-  * status : ENUM('RASCUNHO','AGUARDANDO_ENVIO',\n'ENVIADA','AUTORIZADA',\n'CANCELADA','REJEITADA',\n'FALHA_ENVIO')
-  * tipo : ENUM('NFSE','NFE')
-  * xml_assinado : TEXT
-  * pdf_danfse : BYTEA
-  * codigo_verificacao : VARCHAR(50)
-  * motivo_rejeicao : TEXT
+  * status : ENUM('RASCUNHO','AGUARDANDO_ENVIO','ENVIADA','AUTORIZADA','REJEITADA','FALHA_ENVIO','CANCELADA')
+  xml_storage_key : VARCHAR(255)
+  pdf_storage_key : VARCHAR(255)
+  motivo_rejeicao : TEXT
+  codigo_cancelamento : VARCHAR(10)
+  motivo_cancelamento : TEXT
+  cancelada_em : TIMESTAMP
   * tentativas_envio : INTEGER
   * criado_em : TIMESTAMP
   * atualizado_em : TIMESTAMP
 }
 
-' ─── ITEM NOTA FISCAL ───
-entity "item_nota_fiscal" as ITEM {
+' ─── OUTBOX TRANSACIONAL (POSTGRES -> RABBITMQ) ───
+entity "outbox_event" as OUTBOX {
   * id : UUID <<PK>>
   --
-  * nota_fiscal_id : UUID <<FK>>
-  * descricao : VARCHAR(200)
-  * quantidade : NUMERIC(10,3)
-  * valor_unitario : NUMERIC(10,2)
-  * valor_total : NUMERIC(10,2)
-  * ncm : VARCHAR(8)
-  * cfop : VARCHAR(4)
+  * aggregate_type : VARCHAR(50)
+  * aggregate_id : UUID
+  * event_type : VARCHAR(100)
+  * payload : JSONB
+  * status : ENUM('PENDENTE','PUBLICADO','FALHOU')
+  * tentativas : INTEGER
+  * criado_em : TIMESTAMP
+  publicado_em : TIMESTAMP
 }
 
 ' ─── DAS ───
 entity "das" as DAS {
   * id : UUID <<PK>>
   --
-  * mei_id : UUID <<FK>>
-  * competencia_mes : INTEGER
-  * competencia_ano : INTEGER
+  * mei_id : UUID <<FK, UQ1>>
+  * competencia_mes : INTEGER <<UQ1>>
+  * competencia_ano : INTEGER <<UQ1>>
   * valor_devido : NUMERIC(10,2)
   * data_vencimento : DATE
-  * data_pagamento : TIMESTAMP
-  * codigo_barras : VARCHAR(60)
-  * status : ENUM('PENDENTE','PAGO',\n'VENCIDO','CANCELADO')
+  data_pagamento : TIMESTAMP
+  codigo_barras : VARCHAR(60)
+  link_pgmei : VARCHAR(255)
+  * status : ENUM('PENDENTE','PAGO','VENCIDO','CANCELADO')
   * criado_em : TIMESTAMP
   * atualizado_em : TIMESTAMP
 }
 
-' ─── NOTIFICAÇÃO ───
+' ─── NOTIFICAÇÃO (MEI E CLIENTE) ───
 entity "notificacao" as NOTIF {
   * id : UUID <<PK>>
   --
   * mei_id : UUID <<FK>>
-  * tipo : ENUM('DAS_VENCENDO',\n'LIMITE_FATURAMENTO',\n'NOTA_AUTORIZADA',\n'NOTA_REJEITADA',\n'CERTIFICADO_VENCENDO',\n'NOTA_ENVIADA_CLIENTE')
+  cliente_id : UUID <<FK>>
+  nota_fiscal_id : UUID <<FK>>
+  * destinatario : VARCHAR(150)
+  * tipo : ENUM('DAS_VENCENDO','LIMITE_FATURAMENTO','NOTA_AUTORIZADA','NOTA_REJEITADA','NOTA_CANCELADA','CERTIFICADO_VENCENDO','NOTA_ENVIADA_CLIENTE')
   * titulo : VARCHAR(150)
   * mensagem : TEXT
   * canal : ENUM('EMAIL','WHATSAPP')
   * status : ENUM('PENDENTE','ENVIADA','FALHOU')
-  * data_envio : TIMESTAMP
+  data_envio : TIMESTAMP
   * tentativas : INTEGER
   * criado_em : TIMESTAMP
 }
@@ -173,36 +204,37 @@ entity "audit_log" as AUDIT {
   * acao : VARCHAR(100)
   * entidade : VARCHAR(50)
   * entidade_id : UUID
-  * dados_anteriores : JSONB
-  * dados_novos : JSONB
-  * ip_origem : VARCHAR(45)
-  * criado_em : TIMESTAMP
-}
-
-' ─── REFRESH TOKEN ───
-entity "refresh_token" as TOKEN {
-  * id : UUID <<PK>>
-  --
-  * usuario_id : UUID <<FK>>
-  * token_hash : VARCHAR(255) <<UNIQUE>>
-  * expira_em : TIMESTAMP
-  * revogado : BOOLEAN
+  dados_anteriores : JSONB
+  dados_novos : JSONB
+  ip_origem : VARCHAR(45)
   * criado_em : TIMESTAMP
 }
 
 ' ─── RELACIONAMENTOS ───
-
-USUARIO ||--|| MEI : "possui"
+USUARIO ||--o| MEI : "possui (0..1)"
 USUARIO ||--o{ TOKEN : "possui"
 
 MEI ||--o{ CLIENTE : "cadastra"
 MEI ||--o{ NOTA : "emite"
-MEI ||--o{ DAS : "gera"
-MEI ||--o| CERT : "possui"
-MEI ||--o{ NOTIF : "recebe"
+MEI ||--o{ DAS : "acompanha"
+MEI ||--o{ CERT : "possui (1 ativo)"
+MEI ||--o{ NOTIF : "origina/recebe"
 MEI ||--o{ AUDIT : "gera"
 
-NOTA ||--o{ ITEM : "contém"
-NOTA }o--|| CLIENTE : "destinada a"
+NOTA }o--|| CLIENTE : "tomador"
+NOTIF }o--o| CLIENTE : "destinatário (opcional)"
+NOTIF }o--o| NOTA : "refere-se a (opcional)"
+
+note bottom of NOTA
+  Arquivos XML e PDF (DANFSE) ficam em Object Storage
+  (S3 / R2 / MinIO) — o Postgres armazena apenas
+  xml_storage_key e pdf_storage_key (retenção 5 anos).
+  UQ1 em (mei_id, chave_idempotencia) evita duplicatas.
+end note
+
+note bottom of CERT
+  Certificado A1 (.pfx/.p12) e sua senha são cifrados
+  com AES-256-GCM usando IVs individuais por registro.
+end note
 
 @enduml

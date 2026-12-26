@@ -8,7 +8,7 @@ skinparam sequenceLifeLineBackgroundColor #F8FAFC
 skinparam participantBackgroundColor #E1F5EE
 skinparam participantBorderColor #1D9E75
 skinparam participantFontColor #0F6E56
-skinparam participantFontSize 11
+skinparam participantFontSize 10
 skinparam actorBackgroundColor #E1F5EE
 skinparam actorBorderColor #1D9E75
 skinparam noteBorderColor #F59E0B
@@ -17,115 +17,117 @@ skinparam sequenceDividerBackgroundColor #F0FDF4
 skinparam sequenceDividerBorderColor #1D9E75
 skinparam roundcorner 8
 
-title Emissão de NFS-e — Fluxo Completo
+title Emissão de NFS-e (Padrão Nacional — ADN) — Fluxo Completo
 
 actor "MEI" as MEI
 participant "React\nFrontend" as FE
 participant "NotaFiscal\nController" as CTRL
-participant "EmitirNota\nFiscalUseCase" as UC
-participant "Assinador\nXmlService" as SIGN
-participant "Nota\nFiscalRepository" as REPO
-participant "RabbitMQ\nPublisher" as MQ
+participant "EmitirNota\nUseCase" as UC
+participant "Postgres\n(Repos + Outbox)" as DB
+participant "Crypto &\nAssinador XML" as SIGN
+participant "Object Storage\n(S3/R2/MinIO)" as S3
+participant "Outbox Relay\n+ RabbitMQ" as MQ
 participant "NFS-e\nConsumer" as CONSUMER
-participant "Prefeitura\nClient" as PREF
-participant "PDF\nService" as PDF
-participant "Email\nService" as MAIL
-participant "WhatsApp\nClient" as WA
+participant "ADN Client\n(NFS-e Nacional)" as ADN
+participant "PDF DANFSE\nService" as PDF
+participant "Email &\nWhatsApp" as NOTIF
+participant "Redis Pub/Sub\n+ WebSocket" as RT
 
-== 1. Início da emissão ==
+== 1. Início da emissão e Idempotência ==
 
-MEI -> FE : Preenche formulário\n(cliente, valor, descrição, ISS)
-FE -> CTRL : POST /api/v1/notas\n{clienteId, valor, descricao, aliquotaIss}
-CTRL -> UC : execute(EmitirNotaRequest)
+MEI -> FE : Preenche formulário\n(cliente, serviço LC116, valor, competência)
+note over FE : Frontend gera UUID único\nIdempotency-Key por tentativa
+FE -> CTRL : POST /api/v1/notas\nHeader: Idempotency-Key\nBody: {clienteId, codigoServico, valor, ...}
+CTRL -> UC : execute(EmitirNotaInput, meiId, idempotencyKey)
 
-== 2. Validações ==
-
-UC -> REPO : buscarCertificadoAtivo(meiId)
-REPO --> UC : CertificadoDigital
-
-alt Certificado inválido ou vencido
-  UC --> CTRL : CertificadoInvalidoException
-  CTRL --> FE : 422 — Certificado vencido ou inválido
-  FE --> MEI : Exibe mensagem de erro
+UC -> DB : findByMeiIdAndChaveIdempotencia(meiId, key)
+alt Requisição duplicada (mesma Idempotency-Key)
+  DB --> UC : NotaFiscal existente
+  UC --> CTRL : EmitirNotaOutput (existente)
+  CTRL --> FE : 200 OK (sem duplicar nota)
 end
 
-UC -> REPO : somarFaturamentoAno(meiId)
-REPO --> UC : BigDecimal totalFaturado
+== 2. Validações de Domínio e Limite ==
 
-alt Limite de R$ 81.000,00 atingido
+UC -> DB : buscarCertificadoAtivo(meiId)
+DB --> UC : CertificadoDigital
+
+alt Sem certificado ativo ou vencido
+  UC --> CTRL : CertificadoInvalidoException
+  CTRL --> FE : 422 Unprocessable Entity
+  FE --> MEI : Exibe aviso para atualizar certificado A1
+end
+
+UC -> DB : lockMei(meiId) + somarFaturamentoAno(meiId, ano)
+DB --> UC : BigDecimal totalFaturado
+
+alt (totalFaturado + valorNota) > limiteAnual && mei.bloquearAoAtingirLimite
   UC --> CTRL : LimiteFaturamentoException
   CTRL --> FE : 422 — Limite anual atingido
-  FE --> MEI : Exibe aviso de limite
+  FE --> MEI : Exibe alerta de desenquadramento
 end
 
-== 3. Criação da nota ==
+== 3. Criação, Assinatura XML e Armazenamento ==
 
-UC -> UC : calcularIss(valor, aliquota)
-UC -> REPO : salvar(NotaFiscal{status=RASCUNHO})
-REPO --> UC : NotaFiscal salva (id gerado)
-
-note over UC : Chave de idempotência\ngerada aqui — evita duplicata
-
-== 4. Assinatura do XML ==
-
-UC -> SIGN : assinar(xmlNota, certificadoDigital)
-SIGN -> SIGN : descriptografarCertificado(senha)
-SIGN -> SIGN : assinarComA1(xml, cert)
+UC -> UC : calcularIss() (0,00 padrão MEI; calcula se issRetido=true)
+UC -> SIGN : descriptografarA1(cert.conteudo, cert.senhaCriptografada, IVs)
+SIGN -> SIGN : montarXmlDps() + assinarXmlComA1()
 SIGN --> UC : xmlAssinado
 
-UC -> REPO : atualizar(status=AGUARDANDO_ENVIO, xml=xmlAssinado)
+UC -> S3 : putObject("xml/{meiId}/{notaId}.xml", xmlAssinado)
+S3 --> UC : xmlStorageKey
 
-== 5. Envio para fila ==
+== 4. Persistência Transacional (Outbox Pattern) ==
 
-UC -> MQ : publicar(NotaFiscalEvent{notaId, xmlAssinado})
-MQ --> UC : confirmação de publicação
-UC --> CTRL : NotaFiscalResponse{id, status=AGUARDANDO_ENVIO}
-CTRL --> FE : 202 Accepted
-FE --> MEI : Exibe status "Aguardando envio..."
-
-== 6. Processamento assíncrono ==
-
-MQ -> CONSUMER : consume(NotaFiscalEvent)
-
-CONSUMER -> PREF : enviarNfse(xmlAssinado, municipio)
-
-alt Prefeitura fora do ar (timeout)
-  PREF --> CONSUMER : TimeoutException
-  CONSUMER -> MQ : requeue com backoff (até 3 tentativas)
-  note over MQ : Se falhar 3x → Dead Letter Queue\nMEI notificado sobre falha
+group Transação Única no PostgreSQL
+  UC -> DB : salvar NotaFiscal(status=AGUARDANDO_ENVIO, xmlStorageKey)
+  UC -> DB : inserir outbox_event(tipo=NFSE_EMITIR, payload={notaId})
 end
 
-PREF --> CONSUMER : RetornoPrefeitura{numero, chave, codigoVerificacao}
+UC --> CTRL : EmitirNotaOutput(id, status=AGUARDANDO_ENVIO)
+CTRL --> FE : 202 Accepted
+FE --> MEI : Exibe "Aguardando envio..."\n(polling no MVP / WebSocket na v1.1)
 
-== 7. Pós-autorização ==
+== 5. Publicação Confiável e Envio ao ADN ==
 
-CONSUMER -> REPO : atualizar(status=AUTORIZADA, numero, chave)
+MQ -> DB : OutboxRelay lê eventos PENDENTE
+MQ -> MQ : publica na fila RabbitMQ + marca outbox PUBLICADO
+MQ -> CONSUMER : consume(NfseEmitirEvent)
 
-CONSUMER -> PDF : gerar(notaFiscal)
-PDF --> CONSUMER : byte[] pdfDanfse
+CONSUMER -> DB : buscar NotaFiscal + marcar status=ENVIADA
+CONSUMER -> S3 : getObject(xmlStorageKey)
+S3 --> CONSUMER : xmlAssinado
+CONSUMER -> ADN : enviarDps(xmlAssinado, ambienteFiscal)
 
-CONSUMER -> REPO : atualizar(pdf=pdfDanfse)
-
-== 8. Notificação ao cliente ==
-
-CONSUMER -> MAIL : enviar(clienteEmail, "Nota Fiscal", pdf)
-MAIL --> CONSUMER : enviado
-
-CONSUMER -> WA : enviarDocumento(clienteTelefone, pdf)
-WA --> CONSUMER : enviado
-
-== 9. Atualização em tempo real ==
-
-CONSUMER -> FE : WebSocket push\n{notaId, status=AUTORIZADA}
-FE --> MEI : Atualiza status na tela\n"Nota autorizada ✓"
-
-== 10. Fluxo alternativo — Rejeição ==
-
-alt Nota rejeitada pela prefeitura
-  PREF --> CONSUMER : RetornoPrefeitura{status=REJEITADA, motivo}
-  CONSUMER -> REPO : atualizar(status=REJEITADA, motivoRejeicao)
-  CONSUMER -> FE : WebSocket push\n{notaId, status=REJEITADA, motivo}
+alt ADN indisponível / timeout
+  ADN --> CONSUMER : TimeoutException
+  CONSUMER -> MQ : requeue com backoff (30s → 5min → 30min)
+  note over MQ : Após 3 falhas → Dead Letter Queue\nNota marcada como FALHA_ENVIO + alerta ao MEI
+else Rejeitada pelo ADN
+  ADN --> CONSUMER : RetornoAdn(status=REJEITADA, motivo)
+  CONSUMER -> DB : atualizar(status=REJEITADA, motivoRejeicao)
+  CONSUMER -> RT : publish({meiId, notaId, status=REJEITADA, motivo})
+  RT --> FE : WebSocket push (v1.1)
   FE --> MEI : Exibe motivo e botão "Corrigir e reenviar"
+else Autorizada pelo ADN
+  ADN --> CONSUMER : RetornoAdn(numero, chaveAcesso, codVerificacao, xmlAutorizado)
+
+  == 6. Pós-autorização (DANFSE + Object Storage) ==
+
+  CONSUMER -> PDF : gerarOuObterDanfse(notaFiscal, xmlAutorizado)
+  PDF --> CONSUMER : byte[] pdfDanfse
+  CONSUMER -> S3 : putObject("pdf/{meiId}/{notaId}.pdf", pdfDanfse)
+  S3 --> CONSUMER : pdfStorageKey
+  CONSUMER -> DB : atualizar(status=AUTORIZADA, numero, chave, pdfStorageKey)
+
+  == 7. Notificação ao Cliente e Atualização em Tempo Real ==
+
+  CONSUMER -> NOTIF : enviarEmail(clienteEmail, pdfDanfse)\n+ gravar notificacao (até 3 retries)
+  CONSUMER -> NOTIF : enviarWhatsApp(clienteTelefone, pdfDanfse) [v1.1]\n+ gravar notificacao (até 3 retries)
+
+  CONSUMER -> RT : publish({meiId, notaId, status=AUTORIZADA})
+  RT --> FE : WebSocket push (v1.1)
+  FE --> MEI : Atualiza status "Nota autorizada ✓"
 end
 
 @enduml

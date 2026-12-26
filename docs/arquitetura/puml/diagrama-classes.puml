@@ -1,4 +1,4 @@
-@startuml Emit - Diagrama de Classes
+@startuml Emit - Diagrama de Classes (Domínio)
 
 !theme plain
 skinparam backgroundColor #FFFFFF
@@ -6,519 +6,400 @@ skinparam classBackgroundColor #F8FAFC
 skinparam classBorderColor #CBD5E1
 skinparam classHeaderBackgroundColor #1D9E75
 skinparam classHeaderFontColor #FFFFFF
-skinparam classHeaderFontSize 13
-skinparam classFontSize 11
+skinparam classHeaderFontSize 12
+skinparam classFontSize 10
 skinparam classFontColor #1E293B
 skinparam arrowColor #64748B
-skinparam arrowFontSize 10
-skinparam arrowFontColor #64748B
-skinparam stereotypeCBackgroundColor #E1F5EE
-skinparam stereotypeEBackgroundColor #FEF3C7
-skinparam stereotypeABackgroundColor #EDE9FE
-skinparam packageBackgroundColor #F1F5F9
-skinparam packageBorderColor #CBD5E1
-skinparam packageFontColor #475569
-skinparam packageFontSize 12
-skinparam padding 5
+skinparam arrowFontSize 9
+skinparam packageBackgroundColor #F0FDF4
+skinparam packageBorderColor #1D9E75
+skinparam packageFontColor #0F6E56
+skinparam padding 4
 skinparam roundcorner 8
-skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 40
+
+title Emit — Modelo de Domínio (DDD — Entidades, Value Objects <<record>>, Enums e Repositórios)
 
 ' ─────────────────────────────────────────
-' DOMAIN
+' ENTIDADES
 ' ─────────────────────────────────────────
-package "domain" #F0FDF4 {
+package "domain.entity" {
 
-  package "entity" {
-
-    class Usuario {
-      - id: UUID
-      - nome: String
-      - email: Email
-      - senhaHash: String
-      - dataCadastro: LocalDateTime
-      - ativo: Boolean
-      + ativar(): void
-      + inativar(): void
-      + alterarSenha(hash: String): void
-    }
-
-    class Mei {
-      - id: UUID
-      - cnpj: Cnpj
-      - razaoSocial: String
-      - nomeFantasia: String
-      - email: Email
-      - telefone: String
-      - endereco: Endereco
-      - atividadePrincipal: AtividadeEconomica
-      - dataCadastro: LocalDateTime
-      + atualizarDados(): void
-      + validarLimiteFaturamento(): Boolean
-    }
-
-    class Cliente {
-      - id: UUID
-      - nome: String
-      - cpfCnpj: String
-      - email: Email
-      - telefone: String
-      - endereco: Endereco
-      - tipo: TipoPessoa
-      - ativo: Boolean
-      + ativar(): void
-      + inativar(): void
-    }
-
-    class NotaFiscal {
-      - id: UUID
-      - numero: String
-      - serie: String
-      - chaveAcesso: String
-      - dataEmissao: LocalDateTime
-      - dataVencimento: LocalDate
-      - valor: BigDecimal
-      - descricaoServico: String
-      - aliquotaIss: BigDecimal
-      - valorIss: BigDecimal
-      - status: StatusNotaFiscal
-      - xmlAssinado: String
-      - pdfDanfse: byte[]
-      - codigoVerificacao: String
-      - tipo: TipoNota
-      + calcularIss(): BigDecimal
-      + autorizar(chave: String): void
-      + cancelar(): void
-      + rejeitar(motivo: String): void
-    }
-
-    class ItemNotaFiscal {
-      - id: UUID
-      - descricao: String
-      - quantidade: BigDecimal
-      - valorUnitario: BigDecimal
-      - valorTotal: BigDecimal
-      - ncm: String
-      - cfop: String
-      + calcularTotal(): BigDecimal
-    }
-
-    class Das {
-      - id: UUID
-      - competencia: Competencia
-      - valorDevido: BigDecimal
-      - dataVencimento: LocalDate
-      - dataPagamento: LocalDateTime
-      - codigoBarras: String
-      - status: StatusDas
-      + pagar(dataPagamento: LocalDateTime): void
-      + vencer(): void
-      + estaVencendo(diasAntecedencia: int): Boolean
-    }
-
-    class CertificadoDigital {
-      - id: UUID
-      - conteudoCriptografado: byte[]
-      - dataEmissao: LocalDate
-      - dataExpiracao: LocalDate
-      - cnpjTitular: Cnpj
-      - razaoSocialTitular: String
-      - ativo: Boolean
-      + estaValido(): Boolean
-      + estaVencendo(diasAntecedencia: int): Boolean
-      + inativar(): void
-    }
-
-    class Notificacao {
-      - id: UUID
-      - tipo: TipoNotificacao
-      - titulo: String
-      - mensagem: String
-      - canal: CanalNotificacao
-      - status: StatusNotificacao
-      - dataEnvio: LocalDateTime
-      - tentativas: Integer
-      + incrementarTentativa(): void
-      + marcarEnviada(): void
-      + marcarFalhou(): void
-    }
-
+  class Usuario {
+    - id: UUID
+    - nome: String
+    - email: Email
+    - senhaHash: String
+    - emailConfirmado: boolean
+    - tokenConfirmacao: String
+    - tokenConfirmacaoExpira: LocalDateTime
+    - tokenRecuperacao: String
+    - tokenRecuperacaoExpira: LocalDateTime
+    - tentativasLogin: int
+    - bloqueadoAte: LocalDateTime
+    - ativo: boolean
+    - dataCadastro: LocalDateTime
+    - atualizadoEm: LocalDateTime
+    --
+    + {static} criarNovo(nome, email, senhaHash): Usuario
+    + gerarNovoTokenConfirmacao(agora): void
+    + confirmarEmail(token, agora): void
+    + registrarTentativaFalha(agora): void
+    + registrarLoginSucesso(): void
+    + estaBloqueado(agora): boolean
+    + gerarTokenRecuperacao(agora): void
+    + alterarSenha(novaSenhaHash): void
+    + inativar(): void
   }
 
-  package "valueobject" {
-
-    class Endereco <<Value Object>> {
-      - logradouro: String
-      - numero: String
-      - complemento: String
-      - bairro: String
-      - cidade: String
-      - uf: String
-      - cep: String
-    }
-
-    class AtividadeEconomica <<Value Object>> {
-      - codigo: String
-      - descricao: String
-    }
-
-    class Cnpj <<Value Object>> {
-      - valor: String
-      + isValido(): Boolean
-      + formatado(): String
-    }
-
-    class Cpf <<Value Object>> {
-      - valor: String
-      + isValido(): Boolean
-      + formatado(): String
-    }
-
-    class Email <<Value Object>> {
-      - valor: String
-      + isValido(): Boolean
-    }
-
-    class Competencia <<Value Object>> {
-      - mes: Integer
-      - ano: Integer
-      + toString(): String
-      + anterior(): Competencia
-      + proxima(): Competencia
-    }
-
+  class RefreshToken {
+    - id: UUID
+    - usuarioId: UUID
+    - tokenHash: String
+    - expiraEm: LocalDateTime
+    - revogado: boolean
+    - criadoEm: LocalDateTime
+    --
+    + {static} criarNovo(usuarioId, tokenHash, expiraEm): RefreshToken
+    + estaValido(agora: LocalDateTime): boolean
+    + revogar(): void
   }
 
-  package "enum" {
-
-    enum StatusNotaFiscal <<Enum>> {
-      RASCUNHO
-      AGUARDANDO_ENVIO
-      ENVIADA
-      AUTORIZADA
-      CANCELADA
-      REJEITADA
-    }
-
-    enum StatusDas <<Enum>> {
-      PENDENTE
-      PAGO
-      VENCIDO
-      CANCELADO
-    }
-
-    enum TipoNota <<Enum>> {
-      NFSE
-      NFE
-    }
-
-    enum TipoPessoa <<Enum>> {
-      FISICA
-      JURIDICA
-    }
-
-    enum CanalNotificacao <<Enum>> {
-      EMAIL
-      WHATSAPP
-    }
-
-    enum TipoNotificacao <<Enum>> {
-      DAS_VENCENDO
-      LIMITE_FATURAMENTO
-      NOTA_AUTORIZADA
-      NOTA_REJEITADA
-      CERTIFICADO_VENCENDO
-    }
-
-    enum StatusNotificacao <<Enum>> {
-      PENDENTE
-      ENVIADA
-      FALHOU
-    }
-
+  class Mei {
+    - id: UUID
+    - usuarioId: UUID
+    - cnpj: Cnpj
+    - razaoSocial: String
+    - nomeFantasia: String
+    - inscricaoMunicipal: String
+    - email: Email
+    - telefone: String
+    - endereco: Endereco
+    - atividadePrincipal: AtividadeEconomica
+    - dataAbertura: LocalDate
+    - ambienteFiscal: AmbienteFiscal
+    - bloquearAoAtingirLimite: boolean
+    - dataCadastro: LocalDateTime
+    - atualizadoEm: LocalDateTime
+    --
+    + atualizarDados(...): void
+    + calcularLimiteAnual(ano: int): BigDecimal
+    + excedeLimite(acumulado: BigDecimal, novoValor: BigDecimal, ano: int): boolean
   }
 
-  package "repository" {
+  class Cliente {
+    - id: UUID
+    - meiId: UUID
+    - nome: String
+    - documento: DocumentoFiscal
+    - tipo: TipoPessoa
+    - email: Email
+    - telefone: String
+    - endereco: Endereco
+    - ativo: boolean
+    --
+    + atualizarDados(...): void
+    + ativar(): void
+    + inativar(): void
+  }
 
-    interface UsuarioRepository <<Interface>> {
-      + findByEmail(email: String): Optional<Usuario>
-      + existsByEmail(email: String): Boolean
-      + save(usuario: Usuario): Usuario
-    }
+  class CertificadoDigital {
+    - id: UUID
+    - meiId: UUID
+    - conteudoCriptografado: byte[]
+    - ivConteudo: byte[]
+    - senhaCriptografada: byte[]
+    - ivSenha: byte[]
+    - keyVersion: String
+    - dataEmissao: LocalDate
+    - dataExpiracao: LocalDate
+    - cnpjTitular: Cnpj
+    - razaoSocialTitular: String
+    - ativo: boolean
+    --
+    + estaValido(hoje: LocalDate): boolean
+    + estaVencendo(diasAntecedencia: int, hoje: LocalDate): boolean
+    + pertenceAoCnpj(cnpj: Cnpj): boolean
+    + inativar(): void
+  }
 
-    interface MeiRepository <<Interface>> {
-      + findByCnpj(cnpj: String): Optional<Mei>
-      + findByUsuarioId(usuarioId: UUID): Optional<Mei>
-      + save(mei: Mei): Mei
-    }
+  class NotaFiscal {
+    - id: UUID
+    - meiId: UUID
+    - clienteId: UUID
+    - chaveIdempotencia: String
+    - ambienteFiscal: AmbienteFiscal
+    - numero: String
+    - serie: String
+    - chaveAcesso: String
+    - codigoVerificacao: String
+    - dataEmissao: LocalDateTime
+    - dataCompetencia: LocalDate
+    - codigoTributacaoNacional: String
+    - descricaoServico: String
+    - valor: BigDecimal
+    - issRetido: boolean
+    - aliquotaIss: BigDecimal
+    - valorIss: BigDecimal
+    - status: StatusNotaFiscal
+    - xmlStorageKey: String
+    - pdfStorageKey: String
+    - motivoRejeicao: String
+    - codigoCancelamento: String
+    - motivoCancelamento: String
+    - canceladaEm: LocalDateTime
+    - tentativasEnvio: int
+    --
+    + calcularIss(): BigDecimal
+    + marcarAguardandoEnvio(xmlKey: String): void
+    + marcarEnviada(): void
+    + autorizar(numero, chave, codVerificacao, pdfKey): void
+    + rejeitar(motivo: String): void
+    + registrarFalhaEnvio(): void
+    + cancelar(codigo: String, motivo: String): void
+  }
 
-    interface ClienteRepository <<Interface>> {
-      + findByMeiId(meiId: UUID): List<Cliente>
-      + findByCpfCnpj(cpfCnpj: String): Optional<Cliente>
-      + save(cliente: Cliente): Cliente
-    }
+  class Das {
+    - id: UUID
+    - meiId: UUID
+    - competencia: Competencia
+    - valorDevido: BigDecimal
+    - dataVencimento: LocalDate
+    - dataPagamento: LocalDateTime
+    - codigoBarras: String
+    - linkPgmei: String
+    - status: StatusDas
+    --
+    + pagar(dataPagamento: LocalDateTime): void
+    + marcarVencido(): void
+    + estaVencendo(diasAntecedencia: int, hoje: LocalDate): boolean
+  }
 
-    interface NotaFiscalRepository <<Interface>> {
-      + findByMeiId(meiId: UUID): List<NotaFiscal>
-      + findByStatus(status: StatusNotaFiscal): List<NotaFiscal>
-      + somarFaturamentoAno(meiId: UUID, ano: int): BigDecimal
-      + save(nota: NotaFiscal): NotaFiscal
-    }
-
-    interface DasRepository <<Interface>> {
-      + findByMeiIdAndCompetencia(meiId: UUID, competencia: Competencia): Optional<Das>
-      + findVencendoEm(dias: int): List<Das>
-      + save(das: Das): Das
-    }
-
-    interface CertificadoDigitalRepository <<Interface>> {
-      + findAtivoByMeiId(meiId: UUID): Optional<CertificadoDigital>
-      + findVencendoEm(dias: int): List<CertificadoDigital>
-      + save(cert: CertificadoDigital): CertificadoDigital
-    }
-
-    interface NotificacaoRepository <<Interface>> {
-      + findByMeiId(meiId: UUID): List<Notificacao>
-      + findPendentes(): List<Notificacao>
-      + save(notificacao: Notificacao): Notificacao
-    }
-
+  class Notificacao {
+    - id: UUID
+    - meiId: UUID
+    - clienteId: UUID
+    - notaFiscalId: UUID
+    - destinatario: String
+    - tipo: TipoNotificacao
+    - titulo: String
+    - mensagem: String
+    - canal: CanalNotificacao
+    - status: StatusNotificacao
+    - dataEnvio: LocalDateTime
+    - tentativas: int
+    --
+    + incrementarTentativa(): void
+    + marcarEnviada(): void
+    + marcarFalhou(): void
+    + podeRetentar(): boolean
   }
 
 }
 
 ' ─────────────────────────────────────────
-' APPLICATION
+' VALUE OBJECTS (JAVA 21 RECORDS)
 ' ─────────────────────────────────────────
-package "application" #F0F9FF {
+package "domain.valueobject" #F8FAFC {
 
-  package "usecase" {
+  class Email <<record>> {
+    - endereco: String
+    + {static} isValido(email: String): boolean
+  }
 
-    class EmitirNotaFiscalUseCase {
-      + execute(request: EmitirNotaRequest): NotaFiscalResponse
-    }
+  class Cnpj <<record>> {
+    - valor: String
+    + {static} isValido(cnpj: String): boolean
+    + formatado(): String
+  }
 
-    class CancelarNotaFiscalUseCase {
-      + execute(notaId: UUID, meiId: UUID): void
-    }
+  class DocumentoFiscal <<record>> {
+    - valor: String
+    - tipo: TipoPessoa
+    + {static} of(doc: String): DocumentoFiscal
+    + formatado(): String
+  }
 
-    class ConsultarStatusNotaUseCase {
-      + execute(notaId: UUID): NotaFiscalResponse
-    }
+  class Endereco <<record>> {
+    - logradouro: String
+    - numero: String
+    - complemento: String
+    - bairro: String
+    - cidade: String
+    - codigoIbgeMunicipio: String
+    - uf: String
+    - cep: String
+  }
 
-    class GerarDasUseCase {
-      + execute(meiId: UUID, competencia: Competencia): DasResponse
-    }
+  class AtividadeEconomica <<record>> {
+    - codigoCnae: String
+    - descricao: String
+  }
 
-    class MarcarDasPagoUseCase {
-      + execute(dasId: UUID): void
-    }
-
-    class VerificarLimiteFaturamentoUseCase {
-      + execute(meiId: UUID): FaturamentoResponse
-    }
-
-    class CadastrarCertificadoUseCase {
-      + execute(meiId: UUID, arquivo: byte[], senha: String): void
-    }
-
-    class EnviarNotificacaoUseCase {
-      + execute(notificacao: Notificacao): void
-    }
-
-    class AutenticarUsuarioUseCase {
-      + execute(request: LoginRequest): AuthResponse
-    }
-
-    class RegistrarUsuarioUseCase {
-      + execute(request: RegistroRequest): void
-    }
-
+  class Competencia <<record>> {
+    - mes: int
+    - ano: int
+    + anterior(): Competencia
+    + proxima(): Competencia
   }
 
 }
 
 ' ─────────────────────────────────────────
-' INFRASTRUCTURE
+' ENUMS
 ' ─────────────────────────────────────────
-package "infrastructure" #FEFCE8 {
+package "domain.enums" #FFFBEB {
 
-  class SefazNfeClient {
-    + enviarNfe(xml: String): RetornoSefaz
-    + consultarStatus(chave: String): StatusNfe
-    + cancelarNfe(chave: String): RetornoSefaz
+  enum StatusNotaFiscal {
+    RASCUNHO
+    AGUARDANDO_ENVIO
+    ENVIADA
+    AUTORIZADA
+    REJEITADA
+    FALHA_ENVIO
+    CANCELADA
   }
 
-  class PrefeituraClient {
-    + enviarNfse(xml: String, cidade: String): RetornoPrefeitura
-    + consultarNfse(numero: String): StatusNfse
+  enum AmbienteFiscal {
+    HOMOLOGACAO
+    PRODUCAO
   }
 
-  class AssinadorXmlService {
-    + assinar(xml: String, cert: CertificadoDigital): String
+  enum TipoPessoa {
+    FISICA
+    JURIDICA
   }
 
-  class EmailService {
-    + enviar(destinatario: String, assunto: String, template: String): void
+  enum StatusDas {
+    PENDENTE
+    PAGO
+    VENCIDO
+    CANCELADO
   }
 
-  class WhatsAppClient {
-    + enviarMensagem(telefone: String, mensagem: String): void
-    + enviarDocumento(telefone: String, pdf: byte[]): void
+  enum CanalNotificacao {
+    EMAIL
+    WHATSAPP
   }
 
-  class PdfNotaFiscalService {
-    + gerar(nota: NotaFiscal): byte[]
+  enum TipoNotificacao {
+    DAS_VENCENDO
+    LIMITE_FATURAMENTO
+    NOTA_AUTORIZADA
+    NOTA_REJEITADA
+    NOTA_CANCELADA
+    CERTIFICADO_VENCENDO
+    NOTA_ENVIADA_CLIENTE
   }
 
-  class CertificadoEncryptionService {
-    + criptografar(conteudo: byte[], senha: String): byte[]
-    + descriptografar(conteudo: byte[], senha: String): byte[]
-  }
-
-  class NotificacaoPublisher {
-    + publicar(notificacao: Notificacao): void
-  }
-
-  class DasAlertJob {
-    + verificarDasVencendo(): void
-  }
-
-  class LimiteFaturamentoJob {
-    + verificarLimiteMei(): void
-  }
-
-  class CertificadoExpiracaoJob {
-    + verificarCertificadosVencendo(): void
+  enum StatusNotificacao {
+    PENDENTE
+    ENVIADA
+    FALHOU
   }
 
 }
 
 ' ─────────────────────────────────────────
-' INTERFACES
+' REPOSITÓRIOS (PORTAS DE DOMÍNIO — MULTI-TENANT)
 ' ─────────────────────────────────────────
-package "interfaces" #FDF4FF {
+package "domain.repository" #F1F5F9 {
 
-  class AuthController {
-    + login(request: LoginRequest): AuthResponse
-    + registrar(request: RegistroRequest): void
-    + recuperarSenha(email: String): void
+  interface UsuarioRepository <<Interface>> {
+    + save(usuario: Usuario): Usuario
+    + findById(id: UUID): Optional<Usuario>
+    + findByEmail(email: String): Optional<Usuario>
+    + findByTokenConfirmacao(token: String): Optional<Usuario>
+    + findByTokenRecuperacao(token: String): Optional<Usuario>
+    + existsByEmail(email: String): boolean
   }
 
-  class NotaFiscalController {
-    + emitir(request: EmitirNotaRequest): NotaFiscalResponse
-    + cancelar(id: UUID): void
-    + listar(): List<NotaFiscalResponse>
-    + buscar(id: UUID): NotaFiscalResponse
-    + pdf(id: UUID): byte[]
+  interface RefreshTokenRepository <<Interface>> {
+    + save(token: RefreshToken): RefreshToken
+    + findByTokenHash(tokenHash: String): Optional<RefreshToken>
+    + revogarPorTokenHash(tokenHash: String): void
+    + revogarTodosPorUsuarioId(usuarioId: UUID): void
   }
 
-  class DasController {
-    + gerar(competencia: String): DasResponse
-    + listar(): List<DasResponse>
-    + marcarPago(id: UUID): void
+  interface MeiRepository <<Interface>> {
+    + save(mei: Mei): Mei
+    + findById(id: UUID): Optional<Mei>
+    + findByUsuarioId(usuarioId: UUID): Optional<Mei>
+    + findByCnpj(cnpj: String): Optional<Mei>
+    + existsByCnpj(cnpj: String): boolean
+    + lockById(id: UUID): Optional<Mei>
   }
 
-  class ClienteController {
-    + cadastrar(request: CadastrarClienteRequest): ClienteResponse
-    + atualizar(id: UUID, request: CadastrarClienteRequest): ClienteResponse
-    + listar(): List<ClienteResponse>
-    + inativar(id: UUID): void
+  interface ClienteRepository <<Interface>> {
+    + save(cliente: Cliente): Cliente
+    + findByIdAndMeiId(id: UUID, meiId: UUID): Optional<Cliente>
+    + findAllByMeiId(meiId: UUID, ativo: Boolean): List<Cliente>
+    + existsByMeiIdAndCpfCnpj(meiId: UUID, cpfCnpj: String): boolean
   }
 
-  class FaturamentoController {
-    + consultar(): FaturamentoResponse
+  interface CertificadoDigitalRepository <<Interface>> {
+    + save(cert: CertificadoDigital): CertificadoDigital
+    + findAtivoByMeiId(meiId: UUID): Optional<CertificadoDigital>
+    + findVencendoEm(dias: int): List<CertificadoDigital>
   }
 
-  class CertificadoController {
-    + cadastrar(arquivo: MultipartFile, senha: String): void
-    + consultar(): CertificadoResponse
+  interface NotaFiscalRepository <<Interface>> {
+    + save(nota: NotaFiscal): NotaFiscal
+    + findByIdAndMeiId(id: UUID, meiId: UUID): Optional<NotaFiscal>
+    + findByMeiIdAndChaveIdempotencia(meiId: UUID, chave: String): Optional<NotaFiscal>
+    + findAllByMeiId(meiId: UUID, status: StatusNotaFiscal, inicio: LocalDate, fim: LocalDate, clienteId: UUID): List<NotaFiscal>
+    + somarFaturamentoAutorizadoAno(meiId: UUID, ano: int): BigDecimal
+  }
+
+  interface DasRepository <<Interface>> {
+    + save(das: Das): Das
+    + findByIdAndMeiId(id: UUID, meiId: UUID): Optional<Das>
+    + findByMeiIdAndCompetencia(meiId: UUID, comp: Competencia): Optional<Das>
+    + findAllByMeiId(meiId: UUID): List<Das>
+    + findVencendoEm(dias: int): List<Das>
+  }
+
+  interface NotificacaoRepository <<Interface>> {
+    + save(notificacao: Notificacao): Notificacao
+    + findByMeiId(meiId: UUID): List<Notificacao>
+    + findByNotaFiscalIdAndMeiId(notaId: UUID, meiId: UUID): List<Notificacao>
+    + findPendentesParaRetentativa(): List<Notificacao>
   }
 
 }
 
 ' ─────────────────────────────────────────
-' RELACIONAMENTOS — DOMAIN
+' RELACIONAMENTOS PRINCIPAIS
 ' ─────────────────────────────────────────
-
-Usuario "1" --o "1" Mei : possui
-
-Mei "1" --o "0..*" Cliente : cadastra
-Mei "1" --o "0..*" NotaFiscal : emite
-Mei "1" --o "0..*" Das : gera
-Mei "1" --o "0..1" CertificadoDigital : possui
-Mei "1" --o "0..*" Notificacao : recebe
-Mei *-- Endereco
-Mei *-- AtividadeEconomica
-Mei *-- Cnpj
-
-NotaFiscal "1" --o "0..*" ItemNotaFiscal : contém
-NotaFiscal --> Cliente : destinada a
-NotaFiscal --> StatusNotaFiscal
-NotaFiscal --> TipoNota
-
-Cliente *-- Endereco
-Cliente *-- TipoPessoa
-Cliente *-- Email
-
-Das --> StatusDas
-Das *-- Competencia
-
-Notificacao --> TipoNotificacao
-Notificacao --> CanalNotificacao
-Notificacao --> StatusNotificacao
-
+Usuario "1" -- "0..1" Mei : possui
+Usuario "1" -- "0..*" RefreshToken : possui
 Usuario *-- Email
 
-' ─────────────────────────────────────────
-' RELACIONAMENTOS — APPLICATION → DOMAIN
-' ─────────────────────────────────────────
+Mei "1" -- "0..*" Cliente : cadastra
+Mei "1" -- "0..*" NotaFiscal : emite
+Mei "1" -- "0..*" Das : acompanha
+Mei "1" -- "0..*" CertificadoDigital : possui (1 ativo)
+Mei "1" -- "0..*" Notificacao : origina/recebe
+Mei *-- Cnpj
+Mei *-- Endereco
+Mei *-- AtividadeEconomica
+Mei --> AmbienteFiscal
 
-EmitirNotaFiscalUseCase ..> NotaFiscalRepository : usa
-EmitirNotaFiscalUseCase ..> MeiRepository : usa
-EmitirNotaFiscalUseCase ..> ClienteRepository : usa
-EmitirNotaFiscalUseCase ..> SefazNfeClient : usa
-EmitirNotaFiscalUseCase ..> AssinadorXmlService : usa
-EmitirNotaFiscalUseCase ..> PdfNotaFiscalService : usa
-EmitirNotaFiscalUseCase ..> NotificacaoPublisher : usa
+Cliente *-- DocumentoFiscal
+Cliente *-- Email
+Cliente o-- Endereco
+Cliente --> TipoPessoa
 
-GerarDasUseCase ..> DasRepository : usa
-GerarDasUseCase ..> MeiRepository : usa
+NotaFiscal --> Cliente : tomador
+NotaFiscal --> StatusNotaFiscal
+NotaFiscal --> AmbienteFiscal
 
-VerificarLimiteFaturamentoUseCase ..> NotaFiscalRepository : usa
+Das *-- Competencia
+Das --> StatusDas
 
-CadastrarCertificadoUseCase ..> CertificadoDigitalRepository : usa
-CadastrarCertificadoUseCase ..> CertificadoEncryptionService : usa
-
-EnviarNotificacaoUseCase ..> EmailService : usa
-EnviarNotificacaoUseCase ..> WhatsAppClient : usa
-EnviarNotificacaoUseCase ..> NotificacaoRepository : usa
-
-AutenticarUsuarioUseCase ..> UsuarioRepository : usa
-RegistrarUsuarioUseCase ..> UsuarioRepository : usa
-RegistrarUsuarioUseCase ..> MeiRepository : usa
-
-' ─────────────────────────────────────────
-' RELACIONAMENTOS — INTERFACES → APPLICATION
-' ─────────────────────────────────────────
-
-NotaFiscalController ..> EmitirNotaFiscalUseCase : delega
-NotaFiscalController ..> CancelarNotaFiscalUseCase : delega
-DasController ..> GerarDasUseCase : delega
-DasController ..> MarcarDasPagoUseCase : delega
-FaturamentoController ..> VerificarLimiteFaturamentoUseCase : delega
-CertificadoController ..> CadastrarCertificadoUseCase : delega
-AuthController ..> AutenticarUsuarioUseCase : delega
-AuthController ..> RegistrarUsuarioUseCase : delega
-
-' ─────────────────────────────────────────
-' RELACIONAMENTOS — JOBS
-' ─────────────────────────────────────────
-
-DasAlertJob ..> DasRepository : consulta
-DasAlertJob ..> NotificacaoPublisher : publica
-LimiteFaturamentoJob ..> NotaFiscalRepository : consulta
-LimiteFaturamentoJob ..> NotificacaoPublisher : publica
-CertificadoExpiracaoJob ..> CertificadoDigitalRepository : consulta
-CertificadoExpiracaoJob ..> NotificacaoPublisher : publica
+Notificacao --> CanalNotificacao
+Notificacao --> TipoNotificacao
+Notificacao --> StatusNotificacao
 
 @enduml
