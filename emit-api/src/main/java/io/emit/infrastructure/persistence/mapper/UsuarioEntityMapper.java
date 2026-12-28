@@ -19,7 +19,7 @@ public final class UsuarioEntityMapper {
         entity.setTokenRecuperacao(domain.getTokenRecuperacao());
         entity.setTokenRecuperacaoExpira(domain.getTokenRecuperacaoExpira());
         entity.setTentativasLogin(domain.getTentativasLogin());
-        entity.setAtualizadoEm(domain.getAtualizadoEm());
+        entity.setBloqueadoAte(domain.getBloqueadoAte());
         entity.setAtivo(domain.isAtivo());
         entity.setDataCadastro(domain.getDataCadastro());
         entity.setAtualizadoEm(domain.getAtualizadoEm());
