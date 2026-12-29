@@ -4,7 +4,6 @@ import io.emit.application.port.out.PasswordEncoderPort;
 import io.emit.domain.entity.Usuario;
 import io.emit.domain.exception.UsuarioJaCadastradoException;
 import io.emit.domain.repository.UsuarioRepository;
-import io.emit.interfaces.dto.RegistroRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,10 +30,10 @@ class RegistrarUsuarioUseCaseTest {
     @Test
     @DisplayName("Deve registrar usuário com sucesso quando e-mail for inédito.")
     void deveRegistrarUsuarioComSucesso() {
-        var request = new RegistroRequest("João Silva", "joao@email.com", "senha@123");
+        var request = new RegistrarUsuarioInput("João Silva", "joao@email.com", "Senha@123");
 
         when(usuarioRepository.existsByEmail("joao@email.com")).thenReturn(false);
-        when(passwordEncoder.encode("senha@123")).thenReturn("hash_criptografado");
+        when(passwordEncoder.encode("Senha@123")).thenReturn("hash_criptografado");
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Usuario usuario = useCase.execute(request);
@@ -51,7 +50,7 @@ class RegistrarUsuarioUseCaseTest {
     @Test
     @DisplayName("Deve lançar exceção ao tentar registrar e-mail já existente.")
     void deveLancarExcecaoQuandoEmailJaExiste() {
-        var request = new RegistroRequest("Maria Silva", "maria@email.com", "senha@123");
+        var request = new RegistrarUsuarioInput("Maria Silva", "maria@email.com", "Senha@123");
 
         when(usuarioRepository.existsByEmail("maria@email.com")).thenReturn(true);
 

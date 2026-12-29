@@ -1,5 +1,6 @@
 package io.emit.interfaces.rest;
 
+import io.emit.application.usecase.RegistrarUsuarioInput;
 import io.emit.application.usecase.RegistrarUsuarioUseCase;
 import io.emit.domain.entity.Usuario;
 import io.emit.interfaces.dto.RegistroRequest;
@@ -37,7 +38,8 @@ public class AuthController {
             @ApiResponse(responseCode = "409", description = "E-mail já cadastrado")
     })
     public ResponseEntity<Map<String, Object>> registrar(@Valid @RequestBody RegistroRequest request) {
-        Usuario usuario = registrarUsuarioUseCase.execute(request);
+        var input = new RegistrarUsuarioInput(request.nome(), request.email(), request.senha());
+        Usuario usuario = registrarUsuarioUseCase.execute(input);
 
         URI uri = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
