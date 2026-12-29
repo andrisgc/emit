@@ -12,7 +12,7 @@ public final class UsuarioEntityMapper {
 
         entity.setId(domain.getId());
         entity.setNome(domain.getNome());
-        entity.setEmail(domain.getEmail().getEndereco());
+        entity.setEmail(domain.getEmail().endereco());
         entity.setSenhaHash(domain.getSenhaHash());
         entity.setEmailConfirmado(domain.isEmailConfirmado());
         entity.setTokenConfirmacao(domain.getTokenConfirmacao());

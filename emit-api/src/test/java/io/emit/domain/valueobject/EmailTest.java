@@ -14,7 +14,7 @@ class EmailTest {
     @DisplayName("Deve criar e-mail válido com sucesso.")
     void deveCriarEmailValido() {
         Email email = new Email("usuario@teste.com");
-        assertEquals("usuario@teste.com", email.getEndereco());
+        assertEquals("usuario@teste.com", email.endereco());
     }
 
     @ParameterizedTest
@@ -24,6 +24,11 @@ class EmailTest {
         assertThrows(ValidacaoDominioException.class, () -> new Email(valorInvalido));
     }
 
-
+    @Test
+    @DisplayName("Deve normalizar e-mail removendo espaços e convertendo para minúsculas.")
+    void deveNormalizarEmail() {
+        Email email = new Email(" Usuario@Teste.COM ");
+        assertEquals("usuario@teste.com", email.endereco());
+    }
 
 }

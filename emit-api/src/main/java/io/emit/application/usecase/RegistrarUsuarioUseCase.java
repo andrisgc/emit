@@ -19,8 +19,8 @@ public class RegistrarUsuarioUseCase {
     public Usuario execute(RegistroRequest request) {
         Email email = new Email(request.email());
 
-        if (Boolean.TRUE.equals(usuarioRepository.existsByEmail(email.getEndereco()))) {
-            throw new UsuarioJaCadastradoException(email.getEndereco());
+        if (Boolean.TRUE.equals(usuarioRepository.existsByEmail(email.endereco()))) {
+            throw new UsuarioJaCadastradoException(email.endereco());
         }
 
         String senhaHash = passwordEncoder.encode(request.senha());

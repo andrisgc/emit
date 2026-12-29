@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UsuarioEntityMapperTest {
     @Test
-    @DisplayName("Deve mapear todos os campos de Usuario para UsuarioJpaEntity")
-    void mapearDominioParaJpaEntity() {
+    @DisplayName("Deve mapear todos os campos de Usuario para UsuarioJpaEntity.")
+    void deveMapearDominioParaJpaEntity() {
         UUID id = UUID.randomUUID();
         LocalDateTime dataCadastro = LocalDateTime.of(2026, 12, 1, 10, 0);
         LocalDateTime tokenExpira = LocalDateTime.of(2026, 12, 2, 10, 30);
@@ -55,8 +55,8 @@ class UsuarioEntityMapperTest {
     }
 
     @Test
-    @DisplayName("Deve mapear todos os campos de UsuarioJpaEntity para Usuario")
-    void mapearJpaEntityParaDominio() {
+    @DisplayName("Deve mapear todos os campos de UsuarioJpaEntity para Usuario.")
+    void deveMapearJpaEntityParaDominio() {
         UUID id = UUID.randomUUID();
         LocalDateTime dataCadastro = LocalDateTime.of(2026, 12, 1, 10, 0);
         LocalDateTime tokenExpira = LocalDateTime.of(2026, 12, 2, 10, 30);
@@ -82,7 +82,7 @@ class UsuarioEntityMapperTest {
 
         assertEquals(id, usuario.getId());
         assertEquals("Maria da Silva", usuario.getNome());
-        assertEquals("maria@emit.io", usuario.getEmail().getEndereco());
+        assertEquals("maria@emit.io", usuario.getEmail().endereco());
         assertEquals("hash_maria", usuario.getSenhaHash());
         assertEquals(dataCadastro, usuario.getDataCadastro());
         assertFalse(usuario.isAtivo());
@@ -96,8 +96,8 @@ class UsuarioEntityMapperTest {
     }
 
     @Test
-    @DisplayName("Deve preservar todos os dados no mapeamento ida e volta")
-    void mapearIdaVolta() {
+    @DisplayName("Deve preservar todos os dados no mapeamento ida e volta.")
+    void deveMapearIdaVolta() {
         Usuario original = Usuario.criarNovo("Carlos", new Email("carlos@emit.io"), "hash_carlos");
 
         Usuario reconstruido = UsuarioEntityMapper.toDomain(UsuarioEntityMapper.toJpaEntity(original));

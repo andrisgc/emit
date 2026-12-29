@@ -47,7 +47,7 @@ public class AuthController {
         return ResponseEntity.created(uri).body(Map.of(
                 "id", usuario.getId(),
                 "nome", usuario.getNome(),
-                "email", usuario.getEmail().getEndereco(),
+                "email", usuario.getEmail().endereco(),
                 "ativo", usuario.isAtivo(),
                 "emailConfirmado", usuario.isEmailConfirmado(),
                 "dataCadastro", usuario.getDataCadastro()

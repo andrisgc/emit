@@ -41,7 +41,7 @@ class RegistrarUsuarioUseCaseTest {
 
         assertNotNull(usuario.getId());
         assertEquals("João Silva", usuario.getNome());
-        assertEquals("joao@email.com", usuario.getEmail().getEndereco());
+        assertEquals("joao@email.com", usuario.getEmail().endereco());
         assertFalse(usuario.isAtivo());
         assertFalse(usuario.isEmailConfirmado());
         assertNotNull(usuario.getTokenConfirmacao());
@@ -49,7 +49,7 @@ class RegistrarUsuarioUseCaseTest {
     }
 
     @Test
-    @DisplayName("Deve lançar exceção ao tentar registrar e-mail já existente")
+    @DisplayName("Deve lançar exceção ao tentar registrar e-mail já existente.")
     void deveLancarExcecaoQuandoEmailJaExiste() {
         var request = new RegistroRequest("Maria Silva", "maria@email.com", "senha@123");
 
