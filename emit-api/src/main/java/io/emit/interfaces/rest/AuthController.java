@@ -39,6 +39,7 @@ public class AuthController {
     public ResponseEntity<UsuarioResponse> registrar(@Valid @RequestBody RegistroRequest request) {
         Usuario usuario = registrarUsuarioUseCase.execute(UsuarioDtoMapper.toInput(request));
 
+        // Usa fromCurrentContextPath (raiz do servidor) em vez de fromCurrentRequest para evitar URL /auth/registrar/{id}.
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/usuarios/{id}")
                 .buildAndExpand(usuario.getId())

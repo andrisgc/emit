@@ -20,6 +20,7 @@ public record RegistroRequest(
         @Schema(description = "Senha de acesso (mínimo 8 caracteres, maiúscula, minúscula, número e caractere especial)", example = "Senha@Forte123")
         @NotBlank(message = "A senha é obrigatória.")
         @Size(min = 8, max = 50, message = "A senha deve ter entre 8 e 50 caracteres.")
+        // Exige: 1 minúscula, 1 maiúscula, 1 dígito, 1 caractere especial qualquer e 8-50 chars sem espaços.
         @Pattern(
                 regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s])\\S{8,50}$",
                 message = "A senha deve conter ao menos uma letra maiúscula, uma minúscula, um número e um caractere especial."

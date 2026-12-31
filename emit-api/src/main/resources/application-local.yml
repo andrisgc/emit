@@ -6,6 +6,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
+      # Hibernate apenas valida o schema; toda alteração de tabela deve ser feita via migration Flyway.
       ddl-auto: validate
     show-sql: true
     properties:
@@ -26,4 +27,5 @@ springdoc:
 
 server:
   error:
+    # Expor mensagens internas apenas localmente para debug (nunca habilitar no application.yml global).
     include-message: always

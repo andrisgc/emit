@@ -36,6 +36,7 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    // Garante isolamento entre os testes limpando a tabela antes de cada execução.
     @BeforeEach
     void limparBanco() {
         usuarioRepository.deleteAll();

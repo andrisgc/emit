@@ -5,6 +5,10 @@ import io.emit.domain.entity.Usuario;
 import io.emit.interfaces.dto.RegistroRequest;
 import io.emit.interfaces.dto.UsuarioResponse;
 
+/**
+ * Converte DTOs HTTP (interfaces) <-> Input (application) e Domain (Usuario).
+ * Garante que campos sensíveis (senhaHash, tokens) nunca vazem nas respostas REST.
+ */
 public final class UsuarioDtoMapper {
     private UsuarioDtoMapper() {}
 

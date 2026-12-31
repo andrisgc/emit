@@ -16,6 +16,9 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Intercepta exceções lançadas pelos controllers e traduz para respostas HTTP padronizadas (RFC 7807 - ProblemDetail).
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -34,6 +37,7 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    // Protege contra race conditions (ex.: 2 cadastros simultâneos com mesmo e-mail) sem expor detalhes SQL ao cliente.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("Violação de integridade de dados: {}", e.getMostSpecificCause().getMessage());
@@ -79,6 +83,7 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    // Fallback de segurança: registra stack trace completo no log interno e retorna mensagem genérica ao cliente.
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleGenericException(Exception e) {
         log.error("Erro interno inesperado", e);
