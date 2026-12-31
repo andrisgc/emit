@@ -4,6 +4,9 @@ import io.emit.application.port.out.PasswordEncoderPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+/**
+ * Adapter que conecta o PasswordEncoder (BCrypt) do Spring Security à porta PasswordEncoderPort.
+ */
 @Component
 public class BcryptPasswordEncoderAdapter implements PasswordEncoderPort {
     private final PasswordEncoder passwordEncoder;

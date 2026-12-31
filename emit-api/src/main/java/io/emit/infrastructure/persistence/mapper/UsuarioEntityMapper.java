@@ -4,6 +4,9 @@ import io.emit.domain.entity.Usuario;
 import io.emit.domain.valueobject.Email;
 import io.emit.infrastructure.persistence.entity.UsuarioJpaEntity;
 
+/**
+ * Traduz entre a entidade de domínio (Usuario) e o espelho da tabela SQL (UsuarioJpaEntity).
+ */
 public final class UsuarioEntityMapper {
     private UsuarioEntityMapper() {}
 

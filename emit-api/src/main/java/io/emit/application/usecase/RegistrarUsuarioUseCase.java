@@ -6,6 +6,10 @@ import io.emit.domain.exception.UsuarioJaCadastradoException;
 import io.emit.domain.repository.UsuarioRepository;
 import io.emit.domain.valueobject.Email;
 
+/**
+ * Caso de uso de cadastro de usuário (RF01).
+ * Não utiliza @Service propositalmente para manter application livre de Spring — instanciado via BeanConfig.
+ */
 public class RegistrarUsuarioUseCase {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoderPort passwordEncoder;
@@ -18,7 +22,7 @@ public class RegistrarUsuarioUseCase {
     public Usuario execute(RegistrarUsuarioInput input) {
         Email email = new Email(input.email());
 
-        if (Boolean.TRUE.equals(usuarioRepository.existsByEmail(email.endereco()))) {
+        if (usuarioRepository.existsByEmail(email.endereco())) {
             throw new UsuarioJaCadastradoException(email.endereco());
         }
 

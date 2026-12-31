@@ -12,8 +12,6 @@ public class Usuario {
     private String senhaHash;
     private final LocalDateTime dataCadastro;
     private boolean ativo;
-
-    // Atributos de segurança
     private boolean emailConfirmado;
     private String tokenConfirmacao;
     private String tokenRecuperacao;
@@ -22,6 +20,10 @@ public class Usuario {
     private LocalDateTime bloqueadoAte;
     private LocalDateTime atualizadoEm;
 
+    /**
+     * Construtor completo usado para reconstruir um usuário já existente (ex.: vindo do banco via mapper).
+     * Para cadastrar um novo usuário, utilize o factory method {@link #criarNovo(String, Email, String)}.
+     */
     public Usuario(
             UUID id,
             String nome,
@@ -52,11 +54,16 @@ public class Usuario {
         this.atualizadoEm = atualizadoEm;
     }
 
-    // Factory method para novo cadastro
+    /**
+     * Cria um novo usuário aplicando as invariantes de cadastro.
+     * Nasce inativo e com e-mail não confirmado; só é ativado após confirmação via token (RF02).
+     */
     public static Usuario criarNovo(String nome, Email email, String senhaHash) {
-        if (nome == null || nome.trim().length() < 2) {
-            throw new ValidacaoDominioException("O nome deve ter no mínimo 2 caracteres.");
+        String nomeLimpo = nome != null ? nome.trim() : "";
+        if (nomeLimpo.length() < 2 || nomeLimpo.length() > 100) {
+            throw new ValidacaoDominioException("O nome deve ter entre 2 e 100 caracteres.");
         }
+
         if (senhaHash == null || senhaHash.isBlank()) {
             throw new ValidacaoDominioException("O hash da senha não pode ser vazio.");
         }
@@ -66,7 +73,7 @@ public class Usuario {
 
         return new Usuario(
                 UUID.randomUUID(),
-                nome.trim(),
+                nomeLimpo,
                 email,
                 senhaHash,
                 now,

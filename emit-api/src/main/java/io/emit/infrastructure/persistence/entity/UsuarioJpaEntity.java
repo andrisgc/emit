@@ -50,6 +50,7 @@ public class UsuarioJpaEntity {
     @Column(name = "atualizado_em", nullable = false)
     private LocalDateTime atualizadoEm;
 
+    // Construtor vazio obrigatório pela especificação JPA/Hibernate (instanciação via reflection e proxies).
     public UsuarioJpaEntity() {}
 
     public UUID getId() {

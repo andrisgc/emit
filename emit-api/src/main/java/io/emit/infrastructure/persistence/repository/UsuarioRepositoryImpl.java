@@ -2,7 +2,6 @@ package io.emit.infrastructure.persistence.repository;
 
 import io.emit.domain.entity.Usuario;
 import io.emit.domain.repository.UsuarioRepository;
-import io.emit.domain.valueobject.Email;
 import io.emit.infrastructure.persistence.entity.UsuarioJpaEntity;
 import io.emit.infrastructure.persistence.mapper.UsuarioEntityMapper;
 import org.springframework.stereotype.Repository;
@@ -10,6 +9,9 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Adapter de persistência: implementa a porta UsuarioRepository delegando ao Spring Data JPA.
+ */
 @Repository
 public class UsuarioRepositoryImpl implements UsuarioRepository {
     private final SpringDataUsuarioRepository jpaRepository;
@@ -32,7 +34,7 @@ public class UsuarioRepositoryImpl implements UsuarioRepository {
     }
 
     @Override
-    public Boolean existsByEmail(String email) {
+    public boolean existsByEmail(String email) {
         return jpaRepository.existsByEmail(email);
     }
 

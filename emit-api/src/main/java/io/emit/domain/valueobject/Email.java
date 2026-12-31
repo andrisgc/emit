@@ -3,6 +3,7 @@ package io.emit.domain.valueobject;
 import io.emit.domain.exception.ValidacaoDominioException;
 import java.util.regex.Pattern;
 
+// Construtor compacto do record: valida formato e normaliza (trim + minúsculas) antes da atribuição imutável.
 public record Email(String endereco) {
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
