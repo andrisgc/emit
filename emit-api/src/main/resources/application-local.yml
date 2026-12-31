@@ -23,3 +23,7 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: method
+
+server:
+  error:
+    include-message: always
