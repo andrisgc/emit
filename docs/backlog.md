@@ -22,21 +22,21 @@
 
 > Objetivo: usuário consegue se cadastrar, confirmar e-mail, autenticar com JWT RS256, cadastrar seu MEI e atualizar seus dados com isolamento multi-tenant.
 
-| ID    | Nome                        | Tipo          | Prioridade | Status     | Descrição                                                                                                                                      | US   |
-| ----- | --------------------------- | ------------- | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| RF01  | Cadastro de usuário         | Funcional     | Must       | Concluído | Cadastro com nome, e-mail e senha forte (pendente pequenos ajustes de Clean Architecture/DTO).                                                 | US01 |
-| RF02  | Confirmação de e-mail       | Funcional     | Must       | Pendente   | Envio de e-mail de confirmação com token (24h), reenvio do link e bloqueio de acesso antes da verificação.                                     | US02 |
-| RF03  | Login com JWT               | Funcional     | Must       | Pendente   | Autenticação com e-mail e senha retornando JWT de acesso (RS256) e refresh token rotativo.                                                     | US03 |
-| RF04  | Bloqueio por tentativas     | Funcional     | Must       | Pendente   | Bloqueio da conta por 15 minutos após 5 tentativas consecutivas de login incorretas.                                                           | US03 |
-| RF05  | Recuperação de senha        | Funcional     | Must       | Pendente   | Recuperação de senha via link enviado ao e-mail com expiração de 30 minutos.                                                                   | US04 |
-| RF06  | Logout e invalidação        | Funcional     | Must       | Pendente   | Logout manual e invalidação de todos os refresh tokens ativos ao trocar ou redefinir a senha.                                                  | US04 |
+| ID    | Nome                        | Tipo          | Prioridade | Status     | Descrição                                                                                                                                     | US   |
+| ----- | --------------------------- | ------------- | ---------- |------------| --------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| RF01  | Cadastro de usuário         | Funcional     | Must       | Concluído  | Cadastro com nome, e-mail e senha forte.                                                 | US01 |
+| RF02  | Confirmação de e-mail       | Funcional     | Must       | Pendente   | Envio de e-mail de confirmação com token (24h), reenvio do link e bloqueio de acesso antes da verificação.                                    | US02 |
+| RF03  | Login com JWT               | Funcional     | Must       | Pendente   | Autenticação com e-mail e senha retornando JWT de acesso (RS256) e refresh token rotativo.                                                    | US03 |
+| RF04  | Bloqueio por tentativas     | Funcional     | Must       | Pendente   | Bloqueio da conta por 15 minutos após 5 tentativas consecutivas de login incorretas.                                                          | US03 |
+| RF05  | Recuperação de senha        | Funcional     | Must       | Pendente   | Recuperação de senha via link enviado ao e-mail com expiração de 30 minutos.                                                                  | US04 |
+| RF06  | Logout e invalidação        | Funcional     | Must       | Pendente   | Logout manual e invalidação de todos os refresh tokens ativos ao trocar ou redefinir a senha.                                                 | US04 |
 | RF07  | Cadastro do MEI             | Funcional     | Must       | Pendente   | Cadastro de CNPJ, razão social, nome fantasia, IM, telefone, endereço + código IBGE, CNAE, data de abertura e ambiente (Homologação/Produção). | US05 |
-| RF08  | Validação de CNPJ           | Funcional     | Must       | Pendente   | Validação dos dígitos verificadores e unicidade do CNPJ antes de salvar.                                                                       | US05 |
-| RF09  | Preenchimento por CEP       | Funcional     | Must       | Pendente   | Preenchimento automático de endereço e código IBGE via API de CEP (ViaCEP/BrasilAPI).                                                          | US05 |
-| RF10  | Atualização de dados do MEI | Funcional     | Must       | Pendente   | Atualização dos dados cadastrais do MEI a qualquer momento (exceto CNPJ).                                                                      | US06 |
-| RNF04 | HTTPS obrigatório           | Não Funcional | Must       | Pendente   | Toda comunicação externa via HTTPS/TLS 1.3.                                                                                                    | —    |
-| RNF06 | JWT RS256                   | Não Funcional | Must       | Pendente   | Autenticação stateless via JWT RS256 com refresh token rotativo com hash no banco.                                                             | —    |
-| RNF13 | Isolamento multi-tenant     | Não Funcional | Must       | Pendente   | Todas as consultas e mutações autenticadas validam posse pelo `mei_id` do usuário.                                                             | —    |
+| RF08  | Validação de CNPJ           | Funcional     | Must       | Pendente   | Validação dos dígitos verificadores e unicidade do CNPJ antes de salvar.                                                                      | US05 |
+| RF09  | Preenchimento por CEP       | Funcional     | Must       | Pendente   | Preenchimento automático de endereço e código IBGE via API de CEP (ViaCEP/BrasilAPI).                                                         | US05 |
+| RF10  | Atualização de dados do MEI | Funcional     | Must       | Pendente   | Atualização dos dados cadastrais do MEI a qualquer momento (exceto CNPJ).                                                                     | US06 |
+| RNF04 | HTTPS obrigatório           | Não Funcional | Must       | Pendente   | Toda comunicação externa via HTTPS/TLS 1.3.                                                                                                   | —    |
+| RNF06 | JWT RS256                   | Não Funcional | Must       | Pendente   | Autenticação stateless via JWT RS256 com refresh token rotativo com hash no banco.                                                            | —    |
+| RNF13 | Isolamento multi-tenant     | Não Funcional | Must       | Pendente   | Todas as consultas e mutações autenticadas validam posse pelo `mei_id` do usuário.                                                            | —    |
 
 ---
 
