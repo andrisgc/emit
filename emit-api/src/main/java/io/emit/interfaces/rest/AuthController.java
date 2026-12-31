@@ -5,6 +5,7 @@ import io.emit.application.usecase.RegistrarUsuarioUseCase;
 import io.emit.domain.entity.Usuario;
 import io.emit.interfaces.dto.RegistroRequest;
 import io.emit.interfaces.dto.UsuarioResponse;
+import io.emit.interfaces.mapper.UsuarioDtoMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -18,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -37,22 +37,14 @@ public class AuthController {
             @ApiResponse(responseCode = "400", description = "Dados de entrada inválidos"),
             @ApiResponse(responseCode = "409", description = "E-mail já cadastrado")
     })
-    public ResponseEntity<Map<String, Object>> registrar(@Valid @RequestBody RegistroRequest request) {
-        var input = new RegistrarUsuarioInput(request.nome(), request.email(), request.senha());
-        Usuario usuario = registrarUsuarioUseCase.execute(input);
+    public ResponseEntity<UsuarioResponse> registrar(@Valid @RequestBody RegistroRequest request) {
+        Usuario usuario = registrarUsuarioUseCase.execute(UsuarioDtoMapper.toInput(request));
 
-        URI uri = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}")
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/usuarios/{id}")
                 .buildAndExpand(usuario.getId())
                 .toUri();
 
-        return ResponseEntity.created(uri).body(Map.of(
-                "id", usuario.getId(),
-                "nome", usuario.getNome(),
-                "email", usuario.getEmail().endereco(),
-                "ativo", usuario.isAtivo(),
-                "emailConfirmado", usuario.isEmailConfirmado(),
-                "dataCadastro", usuario.getDataCadastro()
-        ));
+        return ResponseEntity.created(location).body(UsuarioDtoMapper.toResponse(usuario));
     }
 }
