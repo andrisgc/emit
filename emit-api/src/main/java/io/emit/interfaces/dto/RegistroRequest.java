@@ -21,7 +21,7 @@ public record RegistroRequest(
         @NotBlank(message = "A senha é obrigatória.")
         @Size(min = 8, max = 50, message = "A senha deve ter entre 8 e 50 caracteres.")
         @Pattern(
-                regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&#])[A-Za-z\\d@$!%*?&#]{8,}$",
+                regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s])\\S{8,50}$",
                 message = "A senha deve conter ao menos uma letra maiúscula, uma minúscula, um número e um caractere especial."
         )
         String senha
