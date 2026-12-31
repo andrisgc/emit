@@ -1,6 +1,5 @@
 package io.emit.interfaces.rest;
 
-import io.emit.application.usecase.RegistrarUsuarioInput;
 import io.emit.application.usecase.RegistrarUsuarioUseCase;
 import io.emit.domain.entity.Usuario;
 import io.emit.interfaces.dto.RegistroRequest;
